@@ -607,20 +607,25 @@ addEventListener('load',()=>setTimeout(()=>{try{
   let told=false;
   setInterval(()=>{try{sync();if(ready()&&!won()&&!told&&!q('.cc-veil')){told=true;openFinish()}}catch(e){}},1500);sync();
 }catch(e){}},600));
-/* ---------- adoption day ----------
-   Families visit with a wish. You pick a breed, meet the individual pet (it has a name and a personality), and send it home.
+/* ---------- rescues and adoption day ----------
+   RESCUES are individual pets with a name, an arrival story, a personality, something they love and something that worries them.
+   They live in your care. Spending time with one (a little each visit, over real hours and days) reveals who they are.
+   FAMILIES visit with a wish and a kind of home. Send a rescue to a home that suits them and it is a perfect match; a home that
+   would worry them is never allowed: the pet hides, and you learn why. You can also introduce a pet from the working pack.
+   A day after a rescue goes home, a postcard arrives. Every adoption is kept in the scrapbook.
    The pet leaves the shelter, you get treats back, a certificate goes in the adoption book, and the shelter's reputation grows.
    Reputation stars give a permanent treat bonus, a bigger waiting room and faster visits. The adoption goal must be met before
    you can move to a bigger shelter. Everything is stored in the main save (S.fh), so it travels in save codes. */
 addEventListener('load',()=>setTimeout(()=>{try{
   const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e},own=id=>S.own[id]||0;
-  const fresh0=()=>({n:0,tot:0,lv:0,sh:S.prest||0,q:[],next:Date.now()+15e3,seq:0,intro:0,book:[]});
+  const fresh0=()=>({n:0,tot:0,lv:0,sh:S.prest||0,q:[],next:Date.now()+15e3,seq:0,intro:0,book:[],res:[],mail:[],rnext:0,rid:0});
   // The state lives in the save. A save from before this did not have it, so it is taken once from the old on-device copy.
   function FH(){
     let A=S.fh;
-    if(!A||typeof A!=='object'||Array.isArray(A)){A=fresh0();try{const o=JSON.parse(localStorage.getItem('furfortune.adopt')||'null');if(o&&typeof o==='object'){for(const k of ['n','tot','lv','seq','intro'])if(typeof o[k]==='number'&&isFinite(o[k])&&o[k]>=0)A[k]=o[k]}}catch(e){}S.fh=A}
-    for(const k of ['n','tot','lv','seq','intro','next','sh'])if(typeof A[k]!=='number'||!isFinite(A[k]))A[k]=k==='next'?Date.now()+15e3:k==='sh'?(S.prest||0):0;
-    if(!Array.isArray(A.q))A.q=[];if(!Array.isArray(A.book))A.book=[];
+    if(!A||typeof A!=='object'||Array.isArray(A)){A=fresh0();try{const o=JSON.parse(localStorage.getItem('furfortune.adopt')||'null');if(o&&typeof o==='object'){for(const k of ['n','tot','lv','seq','intro'])if(typeof o[k]==='number'&&isFinite(o[k])&&o[k]>=0)A[k]=o[k]}localStorage.removeItem('furfortune.adopt')}catch(e){}S.fh=A}
+    for(const k of ['n','tot','lv','seq','intro','next','sh','rnext','rid'])if(typeof A[k]!=='number'||!isFinite(A[k]))A[k]=k==='next'?Date.now()+15e3:k==='sh'?(S.prest||0):0;
+    for(const k of ['q','book','res','mail'])if(!Array.isArray(A[k]))A[k]=[];
+    A.res=A.res.filter(r=>r&&typeof r==='object'&&byId(r.b)&&typeof r.name==='string');A.mail=A.mail.filter(m=>m&&typeof m==='object'&&typeof m.due==='number');
     return A;
   }
   const REP=[5,15,40,80,150,300,500,800,1200,2000],rep=()=>REP.filter(n=>FH().tot>=n).length,nextRep=()=>REP[rep()];
@@ -650,12 +655,35 @@ addEventListener('load',()=>setTimeout(()=>{try{
   const pick=a=>a[Math.floor(Math.random()*a.length)],mine=()=>BREEDS.filter(b=>own(b.id)>0);
   const cand=(f,b,k)=>{const h=hash(f.id+'|'+b.id+'|'+k+'|'+FH().seq);return {name:NAMES[h%NAMES.length],tr:(h>>>8)%TR.length}};
   const turns=b=>Math.max(1,Math.min(5,own(b.id)));
+  // Kinds of home: [key, what the family says, what a pet who loves it is like, what a pet who worries about it is like, postcard line]
+  const HOME=[['kids','have two small kids','loves children','is nervous around noisy kids','The kids read to them every night'],
+   ['quiet','live in a quiet flat','loves a calm, quiet home','gets lonely when a home is too quiet','Evenings are spent together by the window'],
+   ['dog','already have a friendly dog','loves the company of dogs','is nervous around dogs','They and our dog share one bed now'],
+   ['cat','already have a cat','gets along well with cats','is nervous around cats','They and our cat share the sunny windowsill'],
+   ['garden','have a big garden','loves to be outdoors','would much rather stay indoors','The garden has a new favourite digging spot'],
+   ['travel','are always off on adventures','loves car rides and trips','gets carsick on long trips','They have their own seat in the car']];
+  const STORY=['was found under a porch in the rain','was left in a box by the front door','wandered in behind the mail carrier','came from a family that had to move away','was found napping in a flower pot at the garden centre','was spotted following a school bus','turned up at the bakery asking for crumbs','was carried out of a storm drain by the fire crew','was found guarding a single lost mitten','walked in on their own and sat down like they owned the place'];
+  const MOMENT=['fell asleep on your foot','brought you a sock and waited','yawned so wide you could count teeth','stood guard while you swept the floor','took a treat from your hand for the first time','told you a long story in grumbles and chirps','washed a smaller pet behind the ears','ran into the door, then acted like that was the plan'];
+  const HOUR=36e5,GATE=[0,2*HOUR,20*HOUR],COOL=20*6e4;   // the second heart needs 2 hours in your care, the third needs 20, with 20 minutes between visits
+  const maxRes=()=>3+Math.floor(rep()/2),hearts=r=>(r.k&1)+(r.k>>1&1)+(r.k>>2&1),daysIn=r=>Math.max(0,Math.floor((Date.now()-r.at)/864e5));
+  function newRescue(){
+    const A=FH(),pool=BREEDS.filter(b=>own(b.id)>0||(S.alb&&S.alb[b.id]!==undefined)),b=pick(pool.length?pool:[BREEDS[0]]),free=NAMES.filter(n=>!A.res.some(r=>r.name===n));
+    const love=Math.floor(Math.random()*HOME.length);let fear=Math.floor(Math.random()*(HOME.length-1));if(fear>=love)fear++;
+    if(b.sp==='dog'&&love===2&&false)fear=fear;
+    const r={id:++A.rid,b:b.id,name:pick(free.length?free:NAMES),tr:Math.floor(Math.random()*TR.length),love,fear,st:Math.floor(Math.random()*STORY.length),at:Date.now(),k:0,last:0};
+    A.res.push(r);return r;
+  }
+  // What spending time can teach you right now: 0 nothing yet, else the bit it reveals (1 personality, 2 what they love, 4 what worries them).
+  const canLearn=r=>{const h=hearts(r);if(h>=3)return 0;if(Date.now()-r.at<GATE[h]||Date.now()-r.last<COOL)return 0;return !(r.k&1)?1:!(r.k&2)?2:4};
+  const waitFor=r=>{const h=hearts(r);if(h>=3)return '';const t=Math.max(r.at+GATE[h],r.last+COOL)-Date.now();if(t<=0)return '';const m=Math.ceil(t/6e4);return m>=90?'about '+Math.round(m/60)+' hours':m>=45?'about an hour':m+' minute'+(m>1?'s':'')};
+  const facts=r=>[(r.k&1)?`<b>${TR[r.tr][0]}.</b> ${TR[r.tr][1]}`:'<i>Personality: not known yet.</i>',(r.k&2)?`<b>${r.name} ${HOME[r.love][2]}.</b>`:'<i>What they love: not known yet.</i>',(r.k&4)?`<b>${r.name} ${HOME[r.fear][3]}.</b>`:'<i>What worries them: not known yet.</i>'];
+  window.fhResident=id=>{try{const l=FH().res.filter(r=>r.b===id);return l.length&&Math.random()<.6?pick(l).name:''}catch(e){return ''}};
   function makeFamily(){
     const A=FH(),have=mine();if(!have.length)return null;
     let w;if(Math.random()<.3){const b=pick(have);w={text:(/^[AEIOU]/.test(b.name)?'an ':'a ')+b.name,one:b.id}}
     else{const ok=WISH.map((x,i)=>i).filter(i=>have.some(WISH[i][1]));if(!ok.length)return null;w={wi:pick(ok)};w.text=WISH[w.wi][0]}
     const free=FAM.filter(n=>!A.q.some(x=>x.who===n));
-    return {id:++A.seq,who:pick(free.length?free:FAM),like:Math.random()<.65?Math.floor(Math.random()*TR.length):-1,rare:rep()>=1&&Math.random()<.12?1:0,...w};
+    return {id:++A.seq,who:pick(free.length?free:FAM),home:Math.floor(Math.random()*HOME.length),like:Math.random()<.65?Math.floor(Math.random()*TR.length):-1,rare:rep()>=1&&Math.random()<.12?1:0,...w};
   }
   const fits=(f,b)=>f.one?b.id===f.one:!!(WISH[f.wi]&&WISH[f.wi][1](b));
   const worth=b=>BREEDS.indexOf(b)>=8?2:1,pay=b=>priceOf(b)*Math.pow(R,Math.max(0,own(b.id)-1))*2;
@@ -665,7 +693,8 @@ addEventListener('load',()=>setTimeout(()=>{try{
     A.q=A.q.filter(f=>f&&typeof f==='object'&&f.who&&(f.one?byId(f.one):WISH[f.wi]));
     while(A.q.length<maxQ()&&now>=A.next){const f=makeFamily();A.next=A.q.length+1<maxQ()?Math.max(A.next+every(),now-every()*maxQ()):now+every();if(!f)break;A.q.push(f);changed=true}
     if(A.q.length>=maxQ()&&A.next<now)A.next=now+every();
-    if(A.book.length&&!document.hidden&&Math.random()<.012){const c=pick(A.book.slice(0,20)),v=tps(false)*45;if(v>0){add(v);try{toast(`Postcard from ${c.f}: ${c.p} ${TR[c.tr]?TR[c.tr][2]:'is doing great'}. +${fmt(v)} treats`)}catch(e){}}}
+    if(A.res.length<maxRes()&&now>=A.rnext){const first=!A.rid,r=newRescue(),b=byId(r.b);A.rnext=now+(first?60e3:240e3);changed=true;
+      if(!document.hidden)try{toast(`A new rescue: ${r.name} the ${b.name} ${STORY[r.st]}.`);beep(784,.12,'sine',.07)}catch(e){}}
     syncRep();paint();
     if(A.q.length&&!A.intro){A.intro=1;setTimeout(open,400)}
   }
@@ -703,6 +732,18 @@ addEventListener('load',()=>setTimeout(()=>{try{
 .fh-cert .seal{position:absolute;right:10px;bottom:10px;width:46px;height:46px;border-radius:50%;background:#e0a100;border:3px solid #2b2140;display:grid;place-items:center;color:#fff;font:800 20px var(--body,sans-serif);transform:rotate(-12deg)}
 .fh-book{list-style:none;margin:0;padding:0}.fh-book li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:2px dashed rgba(43,33,64,.2);font-weight:700}
 .fh-book svg{flex:none;width:40px;height:40px}.fh-book small{display:block;font-weight:600;opacity:.75}
+.fh-h{margin:12px 0 6px;font-size:15px}
+.fh-hearts{color:#f2577b;letter-spacing:1px;font-size:.9em}.fh-hearts s{text-decoration:none;color:#d9cfbf}
+.fh-pet.res{position:relative;background:#fff8ec}.fh-pet.res.no{opacity:.45;animation:none}
+.fh-pet em{display:block;font-style:normal;font-size:11px;border-radius:8px;margin-top:3px;padding:1px 4px;background:#3fa34d;color:#fff}.fh-pet em.w{background:#8d849c}.fh-pet em.t{background:#2f7de1}
+.fh-prof p i{opacity:.65}
+.fh-btn:disabled{opacity:.6;cursor:default}
+.fh-book li{padding:0}.fh-book button{display:flex;gap:10px;align-items:center;width:100%;padding:6px 0;border:0;background:none;color:inherit;font:700 14px var(--body,sans-serif);text-align:left;cursor:pointer}
+.fh-post{position:relative;display:flex;gap:10px;align-items:center;border:3px solid var(--ink,#2b2140);border-radius:10px;background:repeating-linear-gradient(#fffdf6,#fffdf6 23px,#e9e1cf 24px);padding:12px;margin-top:10px;transform:rotate(-1deg)}
+.fh-post .pic{flex:none;width:92px;height:92px;border:3px solid var(--ink,#2b2140);border-radius:8px;background:#cdeee2;overflow:hidden}.fh-post .pic svg{width:100%;height:100%;display:block}
+.fh-post .txt{font:600 14px/24px var(--body,sans-serif);padding-right:34px}.fh-post .txt p{margin:0}
+.fh-post .stamp{position:absolute;right:8px;top:8px;width:30px;height:36px;border:2px dashed #f2577b;border-radius:4px;display:grid;place-items:center;color:#f2577b;background:#fff}
+.wname{position:absolute;left:50%;bottom:100%;transform:translateX(-50%);white-space:nowrap;background:#fff8ec;border:2px solid #2b2140;border-radius:9px;padding:0 6px;font:800 11px var(--body,sans-serif);color:#2b2140}
 .fh-fly{position:fixed;left:50%;top:50%;width:90px;height:90px;margin:-45px;z-index:62;pointer-events:none;animation:fhfly 1.3s ease-in forwards}
 @keyframes fhfly{30%{transform:scale(1.25)}to{transform:translateY(-60vh) scale(.4);opacity:0}}
 @media (prefers-reduced-motion:reduce){.fh-fly,.fh-pet.no{animation:none}.fh-fly{display:none}}`;document.head.appendChild(css);
@@ -715,64 +756,116 @@ addEventListener('load',()=>setTimeout(()=>{try{
   for(const ev of ['click','pointerdown','mousedown','touchstart'])fab.addEventListener(ev,e=>{e.stopPropagation();if(ev==='click')open()});
   let barSig='';
   function paint(){
-    const A=FH(),n=A.q.length,sig=n+'|'+A.n+'|'+goal()+'|'+rep();
+    const A=FH(),n=A.q.length,due=A.mail.filter(m=>m.due<=Date.now()).length,sig=n+'|'+A.n+'|'+goal()+'|'+rep()+'|'+A.res.length+'|'+due;
     if(sig!==barSig){barSig=sig;bar.className=n?'has':'';
-      bar.innerHTML=(n?`<span class="pip">${n}</span><span>${n===1?'A family is':'Families are'} waiting to adopt</span>`:`<span>Adoption day: next family soon</span>`)+`<b>${Math.min(A.n,goal())} / ${goal()} adopted</b>`;
-      fab.innerHTML=FAMSVG+'<span>Adopt out</span>'+(n?`<i>${n}</i>`:'');
+      bar.innerHTML=(due?`<span class="pip">&#9993;</span><span>A postcard has arrived</span>`:n?`<span class="pip">${n}</span><span>${n===1?'A family is':'Families are'} waiting · ${A.res.length} rescue${A.res.length===1?'':'s'} in your care</span>`:`<span>${A.res.length} rescue${A.res.length===1?'':'s'} in your care · next family soon</span>`)+`<b>${Math.min(A.n,goal())} / ${goal()} adopted</b>`;
+      fab.innerHTML=FAMSVG+'<span>Rescues</span>'+(n+due?`<i>${n+due}</i>`:'');
       note.textContent=left()?`Find forever homes for ${left()} more pet${left()>1?'s':''} before you can move (${A.n} of ${goal()}).`:`Adoption goal met: ${A.n} of ${goal()} pets found forever homes in this shelter.`}
     if(view&&mode==='pick')draw();
   }
-  let view=null,mode='pick',sel=0,msg='',cur=null,cert=null;
-  function open(){if(view)return;view=el('div','fh-veil');view.addEventListener('click',e=>{if(e.target===view)close()});document.body.appendChild(view);msg='';mode='pick';try{draw()}catch(e){view.innerHTML='<div class="fh-card"><h2>Adoption day</h2><p>Something went wrong opening this: '+String(e&&e.message||e).replace(/</g,'&lt;')+'</p></div>'}}
+  let view=null,mode='pick',sel=0,msg='',cur=null,cert=null,resId=0,entry=null;
+  function open(){if(view)return;view=el('div','fh-veil');view.addEventListener('click',e=>{if(e.target===view)close()});document.body.appendChild(view);msg='';mode='pick';try{draw()}catch(e){view.innerHTML='<div class="fh-card"><h2>Rescues</h2><p>Something went wrong opening this: '+String(e&&e.message||e).replace(/</g,'&lt;')+'</p></div>'}}
   function close(){if(view){view.remove();view=null}}
   const likeLine=f=>f.like>=0?` They would love a ${TR[f.like][0].toLowerCase()} one.`:'';
+  const homeLine=f=>HOME[f.home]?` They ${HOME[f.home][1]}.`:'';
+  const heartsHtml=r=>`<span class="fh-hearts" aria-label="${hearts(r)} of 3 hearts">${'&#10084;'.repeat(hearts(r))}<s>${'&#10084;'.repeat(3-hearts(r))}</s></span>`;
+  const certHtml=c=>{const b=byId(c.b);return `<div class="fh-cert"><h3>Certificate of adoption</h3>${b?petSVG(b,true):''}<h2>${c.p}</h2><p>the ${TR[c.tr]?TR[c.tr][0].toLowerCase():''} ${b?b.name:'pet'}</p><p>went home with <b>${c.f}</b></p><p style="opacity:.75">${new Date(c.t).toLocaleDateString()}${c.res?` · after ${c.days||0} day${c.days===1?'':'s'} in your care`:''}</p>${c.x?'<p><span class="fh-tag match">A perfect match</span></p>':''}<span class="seal">&#10084;</span></div>`};
+  const cardHtml=(c,text)=>{const b=byId(c.b);return `<div class="fh-post"><div class="pic">${b?petSVG(b,true):''}</div><div class="txt"><p>${text}</p><p style="text-align:right;margin-top:6px">Love, <b>${c.f}</b></p></div><span class="stamp">&#10084;</span></div>`};
+  const cardText=c=>`Dear shelter, ${c.p} ${TR[c.tr]?TR[c.tr][2]:'is doing great'}. ${HOME[c.home]?HOME[c.home][4]+'.':''} Thank you for looking after ${c.p} until we found each other.`;
+  // How a rescue fits the family being served: 'no' wrong kind of pet, 'worry' a home that would upset them (only said once you know), 'perfect', or 'ok'.
+  const fit=(r,f)=>!f?'':!fits(f,byId(r.b))?'no':(r.k&4)&&r.fear===f.home?'worry':(r.k&2)&&r.love===f.home?'perfect':'ok';
   function draw(){
-    const A=FH();let h='';
+    const A=FH(),now=Date.now();let h='';
     if(mode==='cert'&&cert){
-      const b=byId(cert.b);
-      h=`<div class="fh-cert"><h3>Certificate of adoption</h3>${b?petSVG(b,true):''}<h2>${cert.p}</h2><p>the ${TR[cert.tr][0].toLowerCase()} ${b?b.name:'pet'}</p><p>went home with <b>${cert.f}</b></p><p style="opacity:.75">${new Date(cert.t).toLocaleDateString()} · ${sceneName()}</p>${cert.x?'<p><span class="fh-tag match">A perfect match</span></p>':''}<span class="seal">&#10084;</span></div>
-<p class="fh-msg">${msg}</p><button type="button" class="fh-btn go" data-act="back">${A.q.length?'Next family':'Lovely'}</button>`;
+      h=`${certHtml(cert)}<p class="fh-msg">${msg}</p>${cert.res?'<p>A postcard should arrive in about a day.</p>':''}<button type="button" class="fh-btn go" data-act="back">${A.q.length?'Next family':'Lovely'}</button>`;
+    }else if(mode==='card'){
+      const m=A.mail.find(x=>x.due<=now),c=m&&A.book.find(x=>x.id===m.c);
+      if(!m){mode='pick';return draw()}
+      h=`<h2>A postcard arrived</h2>${c?cardHtml(c,cardText(c)):'<p>A thank-you note from a happy family.</p>'}<button type="button" class="fh-btn go" data-act="keep">Put it in the scrapbook</button>`;
+    }else if(mode==='entry'&&entry){
+      const c=entry;h=`${certHtml(c)}${(c.cards||[]).map(t=>cardHtml(c,t)).join('')}${c.res&&!(c.cards||[]).length?'<p style="margin-top:8px">No postcard yet. One usually arrives about a day after the adoption.</p>':''}<button type="button" class="fh-btn" data-act="book">Back to the scrapbook</button>`;
     }else if(mode==='book'){
-      h=`<h2>Adoption book</h2><p>${A.tot} forever homes found. The latest ${Math.min(A.book.length,60)} are kept here.</p>${A.book.length?`<ul class="fh-book">${A.book.map(c=>{const b=byId(c.b);return `<li>${b?petSVG(b,true):''}<span>${c.p} the ${b?b.name:'pet'}${c.x?' <span class="fh-tag match">perfect match</span>':''}<small>${TR[c.tr]?TR[c.tr][0]:''} · went home with ${c.f} · ${new Date(c.t).toLocaleDateString()}</small></span></li>`}).join('')}</ul>`:'<p>No adoptions yet. Your first certificate will appear here.</p>'}<button type="button" class="fh-btn" data-act="back">Back</button>`;
+      const named=A.book.filter(c=>c.res).length;
+      h=`<h2>Scrapbook</h2><p><b>${A.tot}</b> forever homes found, ${named} of them rescues you got to know. Tap one to see its certificate and postcards.</p>${A.book.length?`<ul class="fh-book">${A.book.map((c,i)=>{const b=byId(c.b);return `<li><button type="button" data-entry="${i}">${b?petSVG(b,true):''}<span>${c.p} the ${b?b.name:'pet'}${c.x?' <span class="fh-tag match">perfect match</span>':''}${(c.cards||[]).length?' <span class="fh-tag">&#9993; postcard</span>':''}<small>${TR[c.tr]?TR[c.tr][0]:''} · went home with ${c.f} · ${new Date(c.t).toLocaleDateString()}</small></span></button></li>`}).join('')}</ul>`:'<p>No adoptions yet. Your first certificate will appear here.</p>'}<button type="button" class="fh-btn" data-act="back">Back</button>`;
+    }else if(mode==='res'){
+      const r=A.res.find(x=>x.id===resId),b=r&&byId(r.b);if(!r||!b){mode='pick';return draw()}
+      const f=A.q.find(x=>x.id===sel),how=fit(r,f),learn=canLearn(r),w=waitFor(r),d=daysIn(r);
+      h=`<h2>${r.name}</h2><p>${r.name} the ${b.name} ${STORY[r.st]}. In your care for ${d?d+' day'+(d>1?'s':''):'less than a day'}.</p>
+<div class="fh-prof">${petSVG(b,true)}<div><h3>${r.name} ${heartsHtml(r)}</h3>${facts(r).map(x=>`<p>${x}</p>`).join('')}</div></div>
+<p class="fh-msg">${msg}</p>
+${hearts(r)<3?`<button type="button" class="fh-btn${learn?' go':''}" data-act="time"${learn?'':' disabled'}>${learn?'Spend time with '+r.name:r.name+' needs '+w+' to settle in more'}</button>`:`<p><b>You know ${r.name} well now.</b> Look for a family whose home suits them.</p>`}
+${f?(how==='no'?`<p>${f.who} are looking for ${f.text}, so ${r.name} is not the one for them.</p>`:how==='worry'?`<p><b>${r.name} ${HOME[r.fear][3]}, and ${f.who} ${HOME[f.home][1]}.</b> That home would not be fair to ${r.name}. Another family will suit them better.</p>`:`<button type="button" class="fh-btn go" data-act="sendres">${how==='perfect'?'A perfect home: send ':'Send '}${r.name} home with ${f.who}</button>`):'<p>Pick a waiting family first to send a rescue home.</p>'}
+<button type="button" class="fh-btn" data-act="back">Back</button>`;
     }else if(mode==='profile'&&cur){
       const f=A.q.find(x=>x.id===sel),b=byId(cur.b);if(!f||!b||own(b.id)<1){mode='pick';return draw()}
       const c=cand(f,b,cur.k),hit=f.like===c.tr,t=turns(b);
       h=`<h2>Meet ${c.name}</h2><p>${f.who} ${f.rare?'(a rare visit) ':''}would like ${f.text}.${likeLine(f)}</p>
-<div class="fh-prof">${petSVG(b,true)}<div><h3>${c.name}</h3><p>${b.name}</p><p><span class="fh-tag${hit?' match':''}">${TR[c.tr][0]}${hit?': a perfect match':''}</span></p><p>${TR[c.tr][1]}</p></div></div>
+<div class="fh-prof">${petSVG(b,true)}<div><h3>${c.name}</h3><p>${b.name}, one of your working pack</p><p><span class="fh-tag${hit?' match':''}">${TR[c.tr][0]}${hit?': a perfect match':''}</span></p><p>${TR[c.tr][1]}</p></div></div>
 <button type="button" class="fh-btn go" data-act="send">Send ${c.name} home with them</button>
 <div class="fh-two"><button type="button" class="fh-btn" data-act="another"${t<2?' disabled':''}>Meet another ${b.name} (${cur.k%t+1} of ${t})</button><button type="button" class="fh-btn" data-act="back">Back</button></div>`;
     }else{
       mode='pick';if(!A.q.some(f=>f.id===sel))sel=A.q[0]?A.q[0].id:0;
-      const f=A.q.find(x=>x.id===sel),g=goal(),have=mine(),nr=nextRep();
-      h=`<h2>Adoption day</h2><p>${stars()} <b>+${rep()*4}% treats</b>${nr?` · next star at ${nr} adoptions (${A.tot} so far)`:' · top reputation'}</p>
+      const f=A.q.find(x=>x.id===sel),g=goal(),have=mine(),nr=nextRep(),due=A.mail.filter(m=>m.due<=now).length;
+      h=`<h2>Rescues and adoption</h2><p>${stars()} <b>+${rep()*4}% treats</b>${nr?` · next star at ${nr} adoptions (${A.tot} so far)`:' · top reputation'}</p>
+${due?`<button type="button" class="fh-btn go" data-act="card">&#9993; ${due===1?'A postcard has':due+' postcards have'} arrived. Open ${due===1?'it':'one'}</button>`:''}
 <div class="fh-meter"><span style="width:${Math.min(100,A.n/g*100)}%"></span></div><p style="font-weight:800">${left()?`${A.n} of ${g} adopted in this shelter. ${left()} more to unlock the bigger one.`:`Goal met: ${A.n} of ${g}. You can move to a bigger shelter. Extra adoptions still pay.`}</p>
-${A.q.length?A.q.map(x=>`<button type="button" class="fh-fam${x.rare?' rare':''}" data-f="${x.id}" aria-pressed="${x.id===sel}">${FAMSVG}<span>${x.who}${x.rare?' <span class="fh-tag" style="background:#e0a100">rare visit: counts triple</span>':''}<small>Looking for ${x.text}.${likeLine(x)}</small></span><span class="x" data-skip="${x.id}" role="button">Not today</span></button>`).join(''):`<p>No families right now. The next one arrives within a minute or two${have.length?'':', once you have a pet'}.</p>`}
-${f?`<p style="font-weight:800;margin-top:10px">Which breed should ${f.who} meet?</p><div class="fh-pets">${have.map(b=>`<button type="button" class="fh-pet" data-b="${b.id}">${petSVG(b,true)}${b.name}<small>You have ${own(b.id)}</small></button>`).join('')}</div>`:''}
-<p class="fh-msg">${msg}</p><div class="fh-two"><button type="button" class="fh-btn" data-act="book">Adoption book</button><button type="button" class="fh-btn" data-act="close">Close</button></div>`;
+<h3 class="fh-h">Families waiting</h3>
+${A.q.length?A.q.map(x=>`<button type="button" class="fh-fam${x.rare?' rare':''}" data-f="${x.id}" aria-pressed="${x.id===sel}">${FAMSVG}<span>${x.who}${x.rare?' <span class="fh-tag" style="background:#e0a100">rare visit: counts triple</span>':''}<small>Looking for ${x.text}.${homeLine(x)}${likeLine(x)}</small></span><span class="x" data-skip="${x.id}" role="button">Not today</span></button>`).join(''):`<p>No families right now. The next one arrives within a minute or two${have.length?'':', once you have a pet'}.</p>`}
+<h3 class="fh-h">Rescues in your care (${A.res.length} of ${maxRes()})</h3>
+${A.res.length?`<div class="fh-pets">${A.res.map(r=>{const b=byId(r.b),how=fit(r,f);return `<button type="button" class="fh-pet res ${how}" data-r="${r.id}">${petSVG(b,true)}${r.name}<small>${b.name} ${heartsHtml(r)}</small>${how==='perfect'?'<em>perfect home</em>':how==='worry'?'<em class="w">not this home</em>':canLearn(r)?'<em class="t">spend time</em>':''}</button>`}).join('')}</div>`:'<p>No rescues right now. A new one arrives every few minutes when there is room.</p>'}
+${f&&have.length?`<h3 class="fh-h">Or introduce one of your working pack</h3><div class="fh-pets">${have.map(b=>`<button type="button" class="fh-pet" data-b="${b.id}">${petSVG(b,true)}${b.name}<small>You have ${own(b.id)}</small></button>`).join('')}</div>`:''}
+<p class="fh-msg">${msg}</p><div class="fh-two"><button type="button" class="fh-btn" data-act="book">Scrapbook</button><button type="button" class="fh-btn" data-act="close">Close</button></div>`;
     }
     view.innerHTML=`<div class="fh-card">${h}</div>`;
   }
   const fire=k=>{try{document.dispatchEvent(new CustomEvent('furfortune',{detail:k}))}catch(e){}};
+  function finish(f,c,v,w,gems,perfect){
+    const A=FH(),before=rep();A.q=A.q.filter(x=>x!==f);A.n+=w;A.tot+=w;if(A.q.length===maxQ()-1)A.next=Date.now()+every();
+    add(v);if(gems)S.gems+=gems;c.id=++A.seq;A.book.unshift(c);if(A.book.length>80)A.book.length=80;cert=c;
+    msg=`+${fmt(v)} treats${gems?`, +${gems} gem${gems>1?'s':''}`:''}. Counts ${w} toward the goal.`;
+    try{notes(perfect?[523,659,784,1047,1319]:[523,659,784,1047],90,.14,'sine',.09)}catch(e){}
+    syncRep();if(rep()>before){setTimeout(()=>{try{toast(`Shelter reputation is now ${rep()} star${rep()>1?'s':''}: +${rep()*4}% treats`);chime()}catch(e){}},900)}else try{toast(c.p+' found a forever home!')}catch(e){}
+    const b=byId(c.b);if(b){const fly=el('div','fh-fly',petSVG(b,true));document.body.appendChild(fly);setTimeout(()=>fly.remove(),1400)}
+    fire('adopt');cur=null;mode='cert';barSig='';paint();draw();try{save()}catch(e){}
+  }
   function send(){
     const A=FH(),f=A.q.find(x=>x.id===sel),b=cur&&byId(cur.b);if(!f||!b||own(b.id)<1||!fits(f,b))return;
-    const c=cand(f,b,cur.k),hit=f.like===c.tr,v=pay(b)*(f.rare?3:1),w=worth(b)*(f.rare?3:1)+(hit?1:0),before=rep();
-    S.own[b.id]=own(b.id)-1;A.q=A.q.filter(x=>x!==f);A.n+=w;A.tot+=w;if(A.q.length===maxQ()-1)A.next=Date.now()+every();
-    add(v);const gems=(worth(b)>1?1:0)+(hit?1:0)+(f.rare?3:0);if(gems)S.gems+=gems;
-    cert={p:c.name,b:b.id,f:f.who,t:Date.now(),x:hit?1:0,tr:c.tr};A.book.unshift(cert);if(A.book.length>60)A.book.length=60;
-    msg=`+${fmt(v)} treats${gems?`, +${gems} gem${gems>1?'s':''}`:''}. Counts ${w} toward the goal.`;
-    try{notes(hit?[523,659,784,1047,1319]:[523,659,784,1047],90,.14,'sine',.09)}catch(e){}
-    syncRep();if(rep()>before){setTimeout(()=>{try{toast(`Shelter reputation is now ${rep()} star${rep()>1?'s':''}: +${rep()*4}% treats`);chime()}catch(e){}},900)}else try{toast(c.name+' found a forever home!')}catch(e){}
-    const fly=el('div','fh-fly',petSVG(b,true));document.body.appendChild(fly);setTimeout(()=>fly.remove(),1400);
-    fire('adopt');cur=null;mode='cert';barSig='';paint();draw();try{save()}catch(e){}
+    const c=cand(f,b,cur.k),hit=f.like===c.tr;S.own[b.id]=own(b.id)-1;
+    finish(f,{p:c.name,b:b.id,f:f.who,t:Date.now(),x:hit?1:0,tr:c.tr,home:f.home},pay(b)*(f.rare?3:1),worth(b)*(f.rare?3:1)+(hit?1:0),(worth(b)>1?1:0)+(hit?1:0)+(f.rare?3:0),hit);
+  }
+  function sendRes(){
+    const A=FH(),f=A.q.find(x=>x.id===sel),r=A.res.find(x=>x.id===resId),b=r&&byId(r.b);if(!f||!r||!b||!fits(f,b))return;
+    if(r.fear===f.home){r.k|=4;msg=`${r.name} hid behind your legs. Now you know: ${r.name} ${HOME[r.fear][3]}. This is not the home for them.`;try{beep(330,.18,'sine',.07)}catch(e){}fire('wrong');return draw()}
+    const perfect=r.love===f.home,hit=f.like===r.tr,know=hearts(r);r.k|=perfect?2:0;
+    A.res=A.res.filter(x=>x!==r);if(A.rnext<Date.now())A.rnext=Date.now()+60e3;
+    const c={p:r.name,b:b.id,f:f.who,t:Date.now(),x:perfect?1:0,tr:r.tr,home:f.home,res:1,days:daysIn(r),cards:[]};
+    finish(f,c,Math.max(tps(false)*150*(1+know),priceOf(BREEDS[0])*4)*(f.rare?3:1)*(perfect?2:1),(f.rare?3:1)*2+(perfect?2:0)+(hit?1:0),1+(perfect?2:0)+(f.rare?3:0),perfect);
+    A.mail.push({c:c.id,due:Date.now()+20*HOUR});if(perfect)A.mail.push({c:c.id,due:Date.now()+68*HOUR});
+  }
+  function spend(){
+    const r=FH().res.find(x=>x.id===resId),bit=r&&canLearn(r);if(!bit)return;
+    r.k|=bit;r.last=Date.now();
+    msg=`${r.name} ${MOMENT[r.tr]}. `+(bit===1?`You can tell: ${r.name} is ${TR[r.tr][0].toLowerCase()}.`:bit===2?`You found out that ${r.name} ${HOME[r.love][2]}.`:`You noticed that ${r.name} ${HOME[r.fear][3]}.`);
+    try{purrSound();notes([659,784,988],80,.12,'sine',.07)}catch(e){}barSig='';paint();draw();try{save()}catch(e){}
+  }
+  function keepCard(){
+    const A=FH(),i=A.mail.findIndex(x=>x.due<=Date.now());if(i<0){mode='pick';return draw()}
+    const m=A.mail.splice(i,1)[0],c=A.book.find(x=>x.id===m.c),v=tps(false)*300;
+    if(c){if(!Array.isArray(c.cards))c.cards=[];c.cards.push(cardText(c))}
+    S.gems+=2;if(v>0)add(v);msg=`Thank-you gift: +2 gems${v>0?' and +'+fmt(v)+' treats':''}.`;try{chime()}catch(e){}
+    if(c){entry=c;mode='entry'}else mode='pick';barSig='';paint();draw();try{save()}catch(e){}
   }
   document.addEventListener('click',e=>{
     if(!view||!view.contains(e.target))return;
-    const A=FH(),sk=e.target.closest('[data-skip]'),fm=e.target.closest('[data-f]'),pt=e.target.closest('[data-b]'),act=e.target.closest('[data-act]');
+    const A=FH(),sk=e.target.closest('[data-skip]'),fm=e.target.closest('[data-f]'),pt=e.target.closest('[data-b]'),rs=e.target.closest('[data-r]'),en=e.target.closest('[data-entry]'),act=e.target.closest('[data-act]');
     if(act){const a=act.dataset.act;
-      if(a==='close')return close();if(a==='book'){mode='book';return draw()}if(a==='back'){mode='pick';msg='';cur=null;return draw()}
+      if(a==='close')return close();if(a==='book'){mode='book';msg='';return draw()}if(a==='back'){mode='pick';msg='';cur=null;return draw()}
+      if(a==='card'){mode='card';return draw()}if(a==='keep')return keepCard();if(a==='time')return spend();if(a==='sendres')return sendRes();
       if(a==='another'&&cur){cur.k++;try{beep(660,.05,'sine',.06)}catch(x){}return draw()}if(a==='send')return send();return}
+    if(en){entry=A.book[+en.dataset.entry]||null;mode=entry?'entry':'book';return draw()}
     if(sk){fire('skip');A.q=A.q.filter(x=>x.id!=sk.dataset.skip);msg='They will come back another day.';barSig='';return paint()}
     if(fm){sel=+fm.dataset.f;msg='';return draw()}
+    if(rs){resId=+rs.dataset.r;mode='res';msg='';return draw()}
     if(pt){const f=A.q.find(x=>x.id===sel),b=byId(pt.dataset.b);if(!f||!b||own(b.id)<1)return;
       if(!fits(f,b)){fire('wrong');msg=`Not quite. They are looking for ${f.text}.`;draw();const again=view.querySelector(`[data-b="${b.id}"]`);if(again)again.classList.add('no');return}
       cur={b:b.id,k:0};mode='profile';msg='';draw()}
@@ -2280,6 +2373,7 @@ function spawnWalker(){
   const depth=home?.08+Math.random()*.1:Math.random(),size=Math.max(50,Math.min(W,H)*.15)*(.75+depth*.6),dir=Math.random()<.5?1:-1,el=document.createElement('div');
   el.className='walker';el.style.width=size+'px';el.style.bottom=(ground*(.72-depth*.6))+'px';el.style.zIndex=Math.round(depth*10);
   el.innerHTML=`<div style="transform:scaleX(${dir>0?-1:1})">${walkerSVG(b)}</div>`;layer.appendChild(el);
+  try{const nm=window.fhResident&&window.fhResident(b.id);if(nm){const t=document.createElement('b');t.className='wname';t.textContent=nm;el.appendChild(t)}}catch(e){}   // a rescue you know walks by with a name tag
   if(home){visitHome(el,home,dir>0?-size:W,dir>0?W:-size,size,20+depth*20);return}
   if(Math.random()<.4){petBreak(el,b,dir>0?-size:W,dir>0?W:-size,size,20+depth*20,W,dir);return}
   try{el.animate([{transform:`translateX(${dir>0?-size:W}px)`},{transform:`translateX(${dir>0?W:-size}px)`}],{duration:(W+size)/(20+depth*20)*1000,easing:'linear',fill:'both'}).onfinish=()=>el.remove()}catch(e){el.remove()}

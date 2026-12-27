@@ -29,10 +29,26 @@ The game is being improved in rounds against a twelve-part brief. Each round is 
 | Adoption | Rare family visits that count triple |
 | Adoption | A certificate for every adoption, kept in an adoption book |
 | Adoption | Shelter reputation: up to ten stars, each worth +4% treats, with a bigger waiting room and faster visits |
-| Adoption | Postcards from past adoptees that bring a small treat gift |
+| Adoption | Postcards from past adoptees (reworked in round 2) |
 | Sound | An adoption fanfare, with a longer one for a perfect match |
 | Saves | Adoption and secret-achievement progress moved into the main save, so save codes carry them |
 | Wording | "Hire" is now "Adopt" in the game text itself |
+
+### Round 2 (done): pets are individuals
+
+This round answers a playtest review whose main criticism was that pets were treated as inventory, with a name assigned only at the moment they left.
+
+| Area | What changed |
+|---|---|
+| Rescues | Individual pets arrive in your care with a name, an arrival story, a personality, something they love and something that worries them |
+| Getting to know them | Spending time reveals one thing per visit. The second needs 2 hours in your care and the third needs 20, so a pet opens up over real days |
+| Homes | Every family has a kind of home (small kids, a quiet flat, a dog, a cat, a garden, always travelling) |
+| Perfect match | A rescue sent to the home they love counts extra, pays double and earns gems |
+| Never a bad home | A home that would worry a rescue is refused. If you did not know yet, the pet hides and you learn why. Nothing is lost |
+| Postcards | A day after a rescue goes home a postcard arrives, written from their personality and new home. Perfect matches send a second one later |
+| Scrapbook | Every adoption keeps its certificate and postcards |
+| Lawn | Rescues you are caring for walk past with a name tag |
+| First minute | A new player meets their first rescue straight away |
 
 ### Still to do
 
