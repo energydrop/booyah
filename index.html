@@ -685,7 +685,7 @@ addEventListener('load',()=>setTimeout(()=>{try{
   const facts=r=>[(r.k&1)?`<b>${TR[r.tr][0]}.</b> ${TR[r.tr][1]}`:'<i>Personality: not known yet.</i>',(r.k&2)?`<b>${r.name} ${HOME[r.love][2]}.</b>`:'<i>What they love: not known yet.</i>',(r.k&4)?`<b>${r.name} ${HOME[r.fear][3]}.</b>`:'<i>What worries them: not known yet.</i>'];
   window.fhResident=id=>{try{const l=FH().res.filter(r=>r.b===id);return l.length&&Math.random()<.6?pick(l).name:''}catch(e){return ''}};
   function makeFamily(){
-    const A=FH(),have=mine();if(!have.length)return null;
+    const A=FH(),have=BREEDS.filter(b=>own(b.id)>0||A.res.some(r=>r.b===b.id));if(!have.length)return null;   // a family can ask for a breed you only have as a rescue
     let w;if(Math.random()<.3){const b=pick(have);w={text:(/^[AEIOU]/.test(b.name)?'an ':'a ')+b.name,one:b.id}}
     else{const ok=WISH.map((x,i)=>i).filter(i=>have.some(WISH[i][1]));if(!ok.length)return null;w={wi:pick(ok)};w.text=WISH[w.wi][0]}
     const free=FAM.filter(n=>!A.q.some(x=>x.who===n));
@@ -700,16 +700,21 @@ addEventListener('load',()=>setTimeout(()=>{try{
     while(A.q.length<maxQ()&&now>=A.next){const f=makeFamily();A.next=A.q.length+1<maxQ()?Math.max(A.next+every(),now-every()*maxQ()):now+every();if(!f)break;A.q.push(f);changed=true}
     if(A.q.length>=maxQ()&&A.next<now)A.next=now+every();
     if(A.res.length<maxRes()&&now>=A.rnext){const first=!A.rid,r=newRescue(),b=byId(r.b);A.rnext=now+(first?60e3:240e3);changed=true;
-      if(!document.hidden)try{toast(`A new rescue: ${r.name} the ${b.name} ${STORY[r.st]}.`);beep(784,.12,'sine',.07)}catch(e){}}
+      if(first&&S.all<50)hello(r.id,0);
+      else if(!document.hidden)try{toast(`A new rescue: ${r.name} the ${b.name} ${STORY[r.st]}.`);beep(784,.12,'sine',.07)}catch(e){}}
+    // A rescue who has settled in enough to open up a little more: say so once, as a reason to visit them.
+    if(!view&&!document.hidden){const r=A.res.find(r=>hearts(r)>0&&canLearn(r)&&r.nt!==hearts(r));if(r){r.nt=hearts(r);try{toast(`${r.name} is ready to spend time with you.`)}catch(e){}}}
+    // A new player sees less at first: the news ticker waits for 25 taps, the harmony meter for the first cat and dog.
+    try{const t=document.getElementById('tick');if(t)t.style.display=S.taps<25&&S.all<200?'none':'';const m=document.querySelectorAll('#stage .meter')[1];if(m)m.style.display=S.prest||(count('cat')&&count('dog'))?'':'none'}catch(e){}
     syncRep();paint();
-    if(A.q.length&&!A.intro){A.intro=1;setTimeout(open,400)}
+    if(A.q.length&&!A.intro){A.intro=1;if(!view)try{toast('A family has come to adopt. Tap the yellow button to meet them.');chime()}catch(e){}}
   }
   const css=el('style');css.textContent=`
 #fhBar{display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:7px 12px;border:0;border-bottom:3px solid var(--ink,#2b2140);background:#ffe9c2;color:var(--ink,#2b2140);font:800 14px var(--body,sans-serif);cursor:pointer;text-align:left}
 #fhBar b{margin-left:auto;white-space:nowrap}#fhBar.has{background:var(--gold,#ffc23d)}
 #fhBar .pip{flex:none;min-width:22px;height:22px;border-radius:11px;background:var(--cat,#f2577b);color:#fff;display:grid;place-items:center;font-size:13px;padding:0 5px}
 #fhFab{position:absolute;left:10px;top:42%;z-index:6;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 10px;border:3px solid #2b2140;border-radius:16px;background:#ffc23d;color:#2b2140;font:800 12px var(--body,sans-serif);cursor:pointer;box-shadow:0 4px 0 #2b2140}
-#fhFab svg{width:30px;height:30px}#fhFab i{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:#f2577b;color:#fff;font-style:normal;display:grid;place-items:center;border:2px solid #fff8ec}
+#fhFab svg{width:38px;height:38px}#fhFab span{max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#fhFab i{position:absolute;top:-8px;right:-8px;min-width:22px;height:22px;padding:0 4px;border-radius:11px;background:#f2577b;color:#fff;font-style:normal;display:grid;place-items:center;border:2px solid #fff8ec}
 .fh-veil{position:fixed;inset:0;z-index:60;background:rgba(43,33,64,.55);display:flex;align-items:center;justify-content:center;padding:12px}
 .fh-card{background:var(--paper,#fff8ec);color:var(--ink,#2b2140);border:4px solid var(--ink,#2b2140);border-radius:20px;padding:14px;width:min(100%,460px);max-height:100%;overflow:auto;box-shadow:0 6px 0 var(--ink,#2b2140)}
 .fh-card h2{margin:0 0 2px;font-size:22px}.fh-card p{margin:4px 0 8px}
@@ -739,6 +744,7 @@ addEventListener('load',()=>setTimeout(()=>{try{
 .fh-book{list-style:none;margin:0;padding:0}.fh-book li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:2px dashed rgba(43,33,64,.2);font-weight:700}
 .fh-book svg{flex:none;width:40px;height:40px}.fh-book small{display:block;font-weight:600;opacity:.75}
 .fh-h{margin:12px 0 6px;font-size:15px}
+.fh-hello{text-align:center}.fh-hello svg{width:150px;height:150px;display:block;margin:0 auto}.fh-hello h2{font-size:26px;margin:4px 0}
 .fh-hearts{color:#f2577b;letter-spacing:1px;font-size:.9em}.fh-hearts s{text-decoration:none;color:#d9cfbf}
 .fh-pet.res{position:relative;background:#fff8ec}.fh-pet.res.no{opacity:.45;animation:none}
 .fh-pet em{display:block;font-style:normal;font-size:11px;border-radius:8px;margin-top:3px;padding:1px 4px;background:#3fa34d;color:#fff}.fh-pet em.w{background:#8d849c}.fh-pet em.t{background:#2f7de1}
@@ -762,16 +768,22 @@ addEventListener('load',()=>setTimeout(()=>{try{
   for(const ev of ['click','pointerdown','mousedown','touchstart'])fab.addEventListener(ev,e=>{e.stopPropagation();if(ev==='click')open()});
   let barSig='';
   function paint(){
-    const A=FH(),n=A.q.length,due=A.mail.filter(m=>m.due<=Date.now()).length,sig=n+'|'+A.n+'|'+goal()+'|'+rep()+'|'+A.res.length+'|'+due;
+    const A=FH(),n=A.q.length,due=A.mail.filter(m=>m.due<=Date.now()).length,ready=A.res.filter(canLearn),nm=A.res.map(r=>r.name),face=ready[0]||A.res[A.res.length-1],
+      who=!nm.length?'No rescues in your care right now':nm.length===1?nm[0]+' is in your care':nm.slice(0,-1).join(', ')+' and '+nm[nm.length-1]+' are in your care',sig=n+'|'+A.n+'|'+goal()+'|'+rep()+'|'+nm.join()+'|'+due+'|'+ready.length+'|'+A.intro+'|'+(face?face.id:0);
     if(sig!==barSig){barSig=sig;bar.className=n?'has':'';
-      bar.innerHTML=(due?`<span class="pip">&#9993;</span><span>A postcard has arrived</span>`:n?`<span class="pip">${n}</span><span>${n===1?'A family is':'Families are'} waiting · ${A.res.length} rescue${A.res.length===1?'':'s'} in your care</span>`:`<span>${A.res.length} rescue${A.res.length===1?'':'s'} in your care · next family soon</span>`)+`<b>${Math.min(A.n,goal())} / ${goal()} adopted</b>`;
-      fab.innerHTML=FAMSVG+'<span>Rescues</span>'+(n+due?`<i>${n+due}</i>`:'');
+      bar.innerHTML=(due?`<span class="pip">&#9993;</span><span>A postcard has arrived</span>`:n?`<span class="pip">${n}</span><span>${n===1?'A family is':'Families are'} waiting to adopt</span>`:`<span>${who}${ready.length?' · ready for a visit':''}</span>`)+(A.intro?`<b>${Math.min(A.n,goal())} / ${goal()} adopted</b>`:'');
+      fab.innerHTML=(face&&byId(face.b)?petSVG(byId(face.b),true)+`<span>${face.name}</span>`:FAMSVG+'<span>Rescues</span>')+(n+due+ready.length?`<i>${n+due+ready.length}</i>`:'');
       note.textContent=left()?`Find forever homes for ${left()} more pet${left()>1?'s':''} before you can move (${A.n} of ${goal()}).`:`Adoption goal met: ${A.n} of ${goal()} pets found forever homes in this shelter.`}
     if(view&&mode==='pick')draw();
   }
   let view=null,mode='pick',sel=0,msg='',cur=null,cert=null,resId=0,entry=null;
-  function open(){if(view)return;view=el('div','fh-veil');view.addEventListener('click',e=>{if(e.target===view)close()});document.body.appendChild(view);msg='';mode='pick';try{draw()}catch(e){view.innerHTML='<div class="fh-card"><h2>Rescues</h2><p>Something went wrong opening this: '+String(e&&e.message||e).replace(/</g,'&lt;')+'</p></div>'}}
+  function open(){if(view&&document.body.contains(view))return;view=el('div','fh-veil');view.addEventListener('click',e=>{if(e.target===view)close()});document.body.appendChild(view);msg='';mode='pick';try{draw()}catch(e){view.innerHTML='<div class="fh-card"><h2>Rescues</h2><p>Something went wrong opening this: '+String(e&&e.message||e).replace(/</g,'&lt;')+'</p></div>'}}
   function close(){if(view){view.remove();view=null}}
+  // The very first thing a new player meets is a pet, not a number.
+  function hello(id,tries){
+    if(view||document.getElementById('modal').classList.contains('on')){if(tries<30)setTimeout(()=>hello(id,tries+1),1000);return}
+    if(!FH().res.some(r=>r.id===id))return;resId=id;open();mode='hello';draw();
+  }
   const likeLine=f=>f.like>=0?` They would love a ${TR[f.like][0].toLowerCase()} one.`:'';
   const homeLine=f=>HOME[f.home]?` They ${HOME[f.home][1]}.`:'';
   const heartsHtml=r=>`<span class="fh-hearts" aria-label="${hearts(r)} of 3 hearts">${'&#10084;'.repeat(hearts(r))}<s>${'&#10084;'.repeat(3-hearts(r))}</s></span>`;
@@ -793,6 +805,9 @@ addEventListener('load',()=>setTimeout(()=>{try{
     }else if(mode==='book'){
       const named=A.book.filter(c=>c.res).length;
       h=`<h2>Scrapbook</h2><p><b>${A.tot}</b> forever homes found, ${named} of them rescues you got to know. Tap one to see its certificate and postcards.</p>${A.book.length?`<ul class="fh-book">${A.book.map((c,i)=>{const b=byId(c.b);return `<li><button type="button" data-entry="${i}">${b?petSVG(b,true):''}<span>${c.p} the ${b?b.name:'pet'}${c.x?' <span class="fh-tag match">perfect match</span>':''}${(c.cards||[]).length?' <span class="fh-tag">&#9993; postcard</span>':''}<small>${TR[c.tr]?TR[c.tr][0]:''} · went home with ${c.f} · ${new Date(c.t).toLocaleDateString()}</small></span></button></li>`}).join('')}</ul>`:'<p>No adoptions yet. Your first certificate will appear here.</p>'}<button type="button" class="fh-btn" data-act="back">Back</button>`;
+    }else if(mode==='hello'){
+      const r=A.res.find(x=>x.id===resId),b=r&&byId(r.b);if(!r||!b){mode='pick';return draw()}
+      h=`<div class="fh-hello">${petSVG(b,true)}<h2>Meet ${r.name}</h2><p>${r.name} the ${b.name} ${STORY[r.st]}.</p><p>${r.name} is your first rescue. You do not know them yet. Spend a little time together, find out who they are, and one day find them the right family.</p></div><button type="button" class="fh-btn go" data-act="meet">Say hello to ${r.name}</button>`;
     }else if(mode==='res'){
       const r=A.res.find(x=>x.id===resId),b=r&&byId(r.b);if(!r||!b){mode='pick';return draw()}
       const f=A.q.find(x=>x.id===sel),how=fit(r,f),learn=canLearn(r),w=waitFor(r),d=daysIn(r);
@@ -866,7 +881,7 @@ ${f&&have.length?`<h3 class="fh-h">Or introduce one of your working pack</h3><di
     const A=FH(),sk=e.target.closest('[data-skip]'),fm=e.target.closest('[data-f]'),pt=e.target.closest('[data-b]'),rs=e.target.closest('[data-r]'),en=e.target.closest('[data-entry]'),act=e.target.closest('[data-act]');
     if(act){const a=act.dataset.act;
       if(a==='close')return close();if(a==='book'){mode='book';msg='';return draw()}if(a==='back'){mode='pick';msg='';cur=null;return draw()}
-      if(a==='card'){mode='card';return draw()}if(a==='keep')return keepCard();if(a==='time')return spend();if(a==='sendres')return sendRes();
+      if(a==='meet'){mode='res';msg='';return draw()}if(a==='card'){mode='card';return draw()}if(a==='keep')return keepCard();if(a==='time')return spend();if(a==='sendres')return sendRes();
       if(a==='another'&&cur){cur.k++;try{beep(660,.05,'sine',.06)}catch(x){}return draw()}if(a==='send')return send();return}
     if(en){entry=A.book[+en.dataset.entry]||null;mode=entry?'entry':'book';return draw()}
     if(sk){fire('skip');A.q=A.q.filter(x=>x.id!=sk.dataset.skip);msg='They will come back another day.';barSig='';return paint()}

@@ -59,6 +59,19 @@ This round answers a playtest review whose main criticism was that pets were tre
 | Early game | A simulated new player (4 taps a second for 3 minutes, then 1) used to go from 13 seconds to 4.5 minutes without a new upgrade. The first breed upgrades and the first two level upgrades were repriced to fill that gap |
 | Early game | In the same simulation the Corgi now arrives at 7.2 minutes instead of 9.4, with 11 upgrades bought in ten minutes instead of 6 |
 
+### Round 4 (done): the first rescue is the front door
+
+No new systems. This round is about what a stranger sees in the first minute.
+
+| Area | What changed |
+|---|---|
+| First ten seconds | A new player is greeted by their first rescue ("Meet Olive"), says hello and learns one thing about them straight away |
+| Quieter start | The news ticker waits for 25 taps and the harmony meter waits for the first cat and dog. Nothing is removed, it just arrives later |
+| Named, not counted | The bar and the yellow button show the rescue's face and name ("Olive is in your care") instead of a count |
+| A reason to come back | When a rescue has settled in enough to open up more, the game says so and the button shows a badge |
+| One welcome | The first family now announces itself with a message instead of a second pop-up |
+| Families | A family can ask for a breed you only have as a rescue |
+
 ### Still to do
 
 | Brief part | Planned work |
