@@ -204,6 +204,9 @@ button:focus-visible{outline:3px solid var(--dog);outline-offset:2px}
 #pet{position:relative}
 #pet .eyes{transform-box:fill-box;transform-origin:50% 50%;animation:blink 5.2s infinite}
 @keyframes blink{0%,95.5%,100%{transform:scaleY(1)}97.5%{transform:scaleY(.06)}}
+#pet .ears{transform-box:fill-box;transform-origin:50% 100%;animation:eartw 6.5s ease-in-out infinite}
+@keyframes eartw{0%,90%,100%{transform:none}93%{transform:rotate(-2.5deg) scaleY(1.05)}96%{transform:rotate(2deg)}}
+@media (prefers-reduced-motion:reduce){#pet .ears{animation:none}}
 #pet.purr .eyes{display:none}#pet.purr .happy{display:inline}
 #pet .tag{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);z-index:2;background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:0 10px;font:800 15px/1.35 var(--display);white-space:nowrap;pointer-events:none}
 #pet .hat{position:absolute;inset:0;overflow:visible}
@@ -405,6 +408,9 @@ const BREEDS=[
  {id:'ragdoll',name:'Ragdoll',sp:'cat',cost:1.4e22,tps:21e9,blurb:'Goes limp. Gets carried to the bank.',look:{fur:'#f7f1e7',alt:'#6e5647',ec:'#6e5647',pat:'mask',eye:'#4a94e8',fluff:1}},
  {id:'samoyed',name:'Samoyed',sp:'dog',cost:6e23,tps:15e10,blurb:'A smiling cloud of pure income.',look:{fur:'#fbfaf7',ear:'up',fluff:1,muz:'#fbfaf7',tongue:1}},
 ];
+// Each breed's usual expression: a brow shape, or half-closed lids.
+{const MOOD={tabby:'perk',beagle:'sad',siamese:'lid',corgi:'perk',coon:'grump',shiba:'lid',sphynx:'grump',husky:'perk',golden:'sad',persian:'grump',dalmatian:'perk',fold:'sad',dane:'sad',ragdoll:'lid',samoyed:'perk'};
+ BREEDS.forEach(b=>{const m=MOOD[b.id];if(m==='lid')b.look.lid=1;else if(m)b.look.brow=m})}
 const UPS=[
  {id:'c1',name:'Chin scratches',desc:'Taps earn twice as much.',cost:100,kind:'tap'},
  {id:'c2',name:'Belly rub technique',desc:'Taps earn twice as much.',cost:5e3,kind:'tap'},
@@ -435,8 +441,8 @@ const UPS=[
 ];
 // Breed upgrades show once you have 15 of that breed. Team upgrades show at a level. Both use need() instead of the treats-earned rule.
 const BREED_UP={tabby:'Gravity research',beagle:'Sniff-o-meter',siamese:'Opera lessons',corgi:'Tiny stairs',coon:'Industrial lint roller',shiba:'Meme licensing deal',sphynx:'Heated blanket',husky:'Karaoke machine',bengal:'Indoor jungle gym',golden:'Infinite tennis balls',persian:'Personal stylist',dalmatian:'Spot polish',fold:'Extra-round cushion',dane:'Reinforced couch',ragdoll:'Carrying service',samoyed:'Cloud machine'};
-BREEDS.forEach(b=>UPS.push({id:'b_'+b.id,name:BREED_UP[b.id]||b.name+' training',desc:`Every ${b.name} earns twice as much. Shows up at 15 of them.`,cost:b.cost*150,kind:'breed',need:()=>(S.own[b.id]||0)>=15}));
-[[5,'Staff meeting snacks',1e5],[10,'Motivational poster',1e8],[15,'Nap pods',1e11],[20,'Cardboard corner office',1e14],[30,'Pet HR department',1e18],[40,'Treat stock options',1e22]].forEach(([lv,name,cost])=>UPS.push({id:'l_'+lv,name,desc:`Everyone earns 25% more. Shows up at level ${lv}.`,cost,kind:'team',need:()=>S.lvl>=lv}));
+BREEDS.forEach(b=>UPS.push({id:'b_'+b.id,name:BREED_UP[b.id]||b.name+' training',desc:`Every ${b.name} earns twice as much. Shows up at 15 of them.`,cost:b.cost*40,kind:'breed',need:()=>(S.own[b.id]||0)>=15}));
+[[5,'Staff meeting snacks',3e3],[10,'Motivational poster',1e8],[15,'Nap pods',1e11],[20,'Cardboard corner office',1e14],[30,'Pet HR department',1e18],[40,'Treat stock options',1e22]].forEach(([lv,name,cost])=>UPS.push({id:'l_'+lv,name,desc:`Everyone earns 25% more. Shows up at level ${lv}.`,cost,kind:'team',need:()=>S.lvl>=lv}));
 // ---- 82 more upgrades. Each has its own name and its own trigger; "t" picks the breeds it boosts by "m", "g" boosts everyone. ----
 const UPX=[],upAdd=(id,name,desc,cost,need,o)=>{if(UPS.some(u=>u.name===name))name+=' II';const u={id,name,desc,cost,need,kind:o.g?'team':'breed',...o};UPS.push(u);if(u.t)UPX.push(u)};
 const B2={tabby:'Box subscription',beagle:'Howl choir',siamese:'Complaint department',corgi:'Loaf certification',coon:'Extra-large everything',shiba:'Dramatic scream coach',sphynx:'Tiny sweaters',husky:'Sled for no reason',bengal:'Zoomies racetrack',golden:'Good boy license',persian:'Grumpy face insurance',dalmatian:'Fire truck ride-alongs',fold:'Owl impression class',dane:'Lap dog delusion',ragdoll:'Flop mat',samoyed:'Smile whitening'};
@@ -453,7 +459,7 @@ const spOwn=sp=>BREEDS.reduce((a,b)=>a+(b.sp===sp?S.own[b.id]||0:0),0);
   const a=BREEDS.find(b=>b.id===x),d=BREEDS.find(b=>b.id===y);if(!a||!d)return;
   upAdd('p_'+x,name,`${a.name}s and ${d.name}s both earn 50% more. Shows up at 25 of each.`,(a.cost+d.cost)*400,()=>(S.own[x]||0)>=25&&(S.own[y]||0)>=25,{t:b=>b.id===x||b.id===y,m:1.5})});
 const pc=g=>Math.round((g-1)*100)+'%',minOwn=()=>Math.min(...BREEDS.map(b=>S.own[b.id]||0)),topCost=Math.max(...BREEDS.map(b=>b.cost)),upsOwned=()=>Object.keys(S.ups).filter(k=>S.ups[k]).length;
-[[3,'Welcome mat',1e4,1.15],[8,'Employee of the month wall',1e7,1.2],[12,'Water bowl cooler',1e9,1.2],[25,'Open-plan play pen',1e16,1.3],[35,'Company picnic',1e20,1.4],[50,'Golden paw statue',1e25,2]].forEach(([n,name,cost,g])=>
+[[3,'Welcome mat',400,1.15],[8,'Employee of the month wall',1e7,1.2],[12,'Water bowl cooler',1e9,1.2],[25,'Open-plan play pen',1e16,1.3],[35,'Company picnic',1e20,1.4],[50,'Golden paw statue',1e25,2]].forEach(([n,name,cost,g])=>
   upAdd('l_'+n,name,`Everyone earns ${pc(g)} more. Shows up at level ${n}.`,cost,()=>S.lvl>=n,{g}));
 [[1,'Moving boxes, the fun kind',5e5,1.15],[5,'Bubble wrap budget',6e7,1.2],[25,'Fancy new doorbell',8e9,1.25],[100,'Housewarming party',5e11,1.3],[500,'Shelter franchise',6e13,1.5]].forEach(([n,name,cost,g])=>
   upAdd('w_'+n,name,`Everyone earns ${pc(g)} more. Shows up at ${n} golden paw${n>1?'s':''}.`,cost,()=>S.paws>=n,{g}));
@@ -1130,6 +1136,11 @@ function coatBody(L,cat,f,a,ol){
 }
 // Closed, smiling eyes. Hidden unless the pet on screen is being petted.
 const happyEyes=(x,y,w)=>`<g class="happy" display="none" fill="none" stroke="#1d1524" stroke-width="2.6" stroke-linecap="round">${[x,100-x].map(c=>`<path d="M${c-w} ${y+1}Q${c} ${y-8.5} ${c+w} ${y+1}"/>`).join('')}</g>`;
+// Expression: half-closed lids for sleepy or smug breeds, small brows that give each breed its own look, and a soft blush.
+const lidSVG=(L,x,y,rx,ry,f)=>L.lid?[x,100-x].map(c=>`<path d="M${c-rx-.7} ${y-ry*.12}A${rx+.7} ${ry+.7} 0 0 1 ${c+rx+.7} ${y-ry*.12}Z" fill="${f}"/><path d="M${c-rx-.7} ${y-ry*.12}H${c+rx+.7}" stroke="#1d1524" stroke-width="1.5" stroke-linecap="round"/>`).join(''):'';
+const browSVG=(L,x,y,w,f)=>{if(!L.brow)return '';const d=L.brow==='grump'?[-1.7,1.7]:L.brow==='sad'?[1.7,-1.7]:[0,0],arch=L.brow==='perk'?-3:0;
+  return `<g class="brow" fill="none" stroke="${sh(f,-.55)}" stroke-width="1.7" stroke-linecap="round" opacity=".8">${[1,-1].map(m=>{const cx=m>0?x:100-x,o=cx-m*w,i=cx+m*w;return `<path d="M${o} ${y+d[0]}Q${cx} ${y+arch+(d[0]+d[1])/2} ${i} ${y+d[1]}"/>`}).join('')}</g>`};
+const blushSVG=(x,y)=>`<g fill="#ff7d96" opacity=".26"><ellipse cx="${x}" cy="${y}" rx="5.500" ry="3.200"/><ellipse cx="${100-x}" cy="${y}" rx="5.500" ry="3.200"/></g>`;
 function petSVG(b,headOnly){
   const L=b.look,id='p'+(++uid),f=L.fur,a=L.alt||f,ec=L.ec||f,cat=b.sp==='cat',eye=L.eye||(cat?'#9fb84a':'#6b3d1a'),ol=sh(f,-.5),eo=sh(ec,-.5);
   const mir=x=>x+`<g transform="translate(100 0) scale(-1 1)">${x}</g>`;
@@ -1147,7 +1158,7 @@ function petSVG(b,headOnly){
     if(L.ear==='fold')ear=`<path d="M19 44C16 32 23 24 36 25C41 26 44 30 45 34C36 32 28 37 24 45Z" fill="${ec}" stroke="${eo}" stroke-width="1.2" stroke-linejoin="round"/>`;
     else{ear=`<path d="M19 46C15 30 18 14 24 7C33 13 42 22 47 31Z" fill="${ec}" stroke="${eo}" stroke-width="1.2" stroke-linejoin="round"/><path d="M23.500 39C22 29 23.500 20 26 15C32 20 36 25 39 31Z" fill="#f0aeb0"/>`;
       if(L.ear==='big')ear=`<g transform="translate(-9 -10) scale(1.2)">${ear}</g>`}
-    s+=mir(ear);
+    s+='<g class="ears">'+mir(ear)+'</g>';
     if(L.fluff)for(let i=0;i<9;i++){const t=.12+i*2.9/8;s+=`<circle cx="${(50+(w+1)*Math.cos(t)).toFixed(1)}" cy="${(60+26*Math.sin(t)).toFixed(1)}" r="7.500" fill="${sh(f,-.04)}" stroke="${ol}" stroke-width="1.2"/>`}
     s+=`<ellipse cx="50" cy="58" rx="${w}" ry="29" fill="url(#${id}h)" stroke="${ol}" stroke-width="1.2"/>`;
     if(L.fluff)for(let i=0;i<9;i++){const t=.12+i*2.9/8;s+=`<circle cx="${(50+(w-3)*Math.cos(t)).toFixed(1)}" cy="${(58+24*Math.sin(t)).toFixed(1)}" r="7" fill="${f}" opacity=".9"/>`}
@@ -1155,26 +1166,28 @@ function petSVG(b,headOnly){
     if(L.pat==='mask')s+=`<ellipse cx="50" cy="63" rx="23" ry="22" fill="url(#${id}m)"/>`;
     if(L.pat==='spots')s+=`<g fill="${a}" opacity=".85">${[[23,60],[77,60],[28,70],[72,70],[31,44],[69,44]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="2.400"/>`).join('')}</g><g stroke="${a}" fill="none" stroke-linecap="round" opacity=".8" stroke-width="2.2"><path d="M50 31v7M44 32q1 3 2 7M56 32q-1 3-2 7"/></g>`;
     if(bald)s+=`<g stroke="${sh(f,-.3)}" stroke-width="1" fill="none" opacity=".7" stroke-linecap="round"><path d="M41 37q9-4 18 0M43 41.500q7-3 14 0"/></g>`;
+    s+=blushSVG(23.5,67);
     const mz=L.pat==='mask'?sh(a,.15):sh(f,.45);
     s+=`<g fill="${mz}" opacity=".85"><ellipse cx="44.500" cy="72" rx="7" ry="5.500"/><ellipse cx="55.500" cy="72" rx="7" ry="5.500"/></g>`;
     s+='<g class="eyes">'+mir(`<ellipse cx="35" cy="${y}" rx="7.400" ry="7.800" fill="url(#${id}i)" stroke="#1d1524" stroke-width="1.6"/><ellipse cx="35.200" cy="${y+.3}" rx="3.400" ry="5.600" fill="#0d0a12"/>`);
-    s+=`<g fill="#fff"><circle cx="32.400" cy="${y-2.9}" r="2.100"/><circle cx="62.400" cy="${y-2.9}" r="2.100"/><circle cx="37.500" cy="${y+3.2}" r=".9" opacity=".7"/><circle cx="67.500" cy="${y+3.2}" r=".9" opacity=".7"/></g></g>`+happyEyes(35,y+1.5,7);
+    s+=`<g fill="#fff"><circle cx="32.400" cy="${y-2.9}" r="2.100"/><circle cx="62.400" cy="${y-2.9}" r="2.100"/><circle cx="37.500" cy="${y+3.2}" r=".9" opacity=".7"/><circle cx="67.500" cy="${y+3.2}" r=".9" opacity=".7"/></g>${lidSVG(L,35,y,7.4,7.8,L.pat==='mask'?mixHex(f,a):f)}</g>`+happyEyes(35,y+1.5,7)+browSVG(L,35,y-11.5,5,f);
     s+=`<path d="M46.200 66.500Q50 65.200 53.800 66.500Q52.500 70.300 50 70.800Q47.500 70.300 46.200 66.500Z" fill="#e58a9a" stroke="#8a4558" stroke-width=".8"/><path d="M50 70.800v2M50 72.800q-3 4-7.500 2.200M50 72.800q3 4 7.500 2.200" stroke="#463040" stroke-width="1.3" fill="none" stroke-linecap="round"/>`;
     if(!bald)s+=mir(`<path d="M39 71.500Q26 69 12 70M39.500 74Q27 76 14 81" stroke="${sh(f,-.6)}" stroke-width=".8" opacity=".55" fill="none" stroke-linecap="round"/>`);
   }else{
     const muz=L.muz||sh(f,.55),up=L.ear==='up';
     const earUp=`<path d="M21 42C17 28 19 14 24 7C33 12 41 21 45 30Z" fill="${ec}" stroke="${eo}" stroke-width="1.2" stroke-linejoin="round"/><path d="M25 36C23.500 28 24.500 20 26.500 15C31 19 35 24 37 30Z" fill="${sh(ec,.5)}"/>`;
     const earFlop=`<path d="M28 26C16 26 7 36 7 50C7 61 10 69 16 72C23 69 28 58 30 46C31 38 31 30 28 26Z" fill="${ec}" stroke="${eo}" stroke-width="1.2" stroke-linejoin="round"/>`;
-    if(up)s+=mir(earUp);
+    if(up)s+='<g class="ears">'+mir(earUp)+'</g>';
     if(L.fluff)for(let i=0;i<16;i++){const t=i/16*6.283;s+=`<circle cx="${(50+29*Math.cos(t)).toFixed(1)}" cy="${(53+29*Math.sin(t)).toFixed(1)}" r="8" fill="${sh(f,-.04)}" stroke="${ol}" stroke-width="1.2"/>`}
     s+=`<circle cx="50" cy="52" r="30" fill="url(#${id}h)" stroke="${ol}" stroke-width="${L.fluff?0:1.2}"/>`;
     if(L.pat==='blaze')s+=`<path d="M50 23C47.500 34 45 44 37 60C40 76 60 76 63 60C55 44 52.500 34 50 23Z" fill="${a}"/>`;
     if(L.pat==='mask')s+=`<path d="M22 58C22 48 30 46 38 48C44 42 56 42 62 48C70 46 78 48 78 58C76 72 64 80.500 50 80.500C36 80.500 24 72 22 58Z" fill="${a}"/>`+mir(`<ellipse cx="37" cy="41" rx="3.400" ry="2.300" fill="${a}"/>`);
     if(L.pat==='spots')s+=`<g fill="${a}">${[[64,33,5,3.6,20],[31,38,3.2,2.4,-30],[73,56,3.2,2.4,60],[45,29,2.2,1.7,0],[27,60,2.6,2,10]].map(p=>`<ellipse cx="${p[0]}" cy="${p[1]}" rx="${p[2]}" ry="${p[3]}" transform="rotate(${p[4]} ${p[0]} ${p[1]})"/>`).join('')}</g>`;
-    if(!up)s+=mir(earFlop);
+    s+=blushSVG(27,62);
+    if(!up)s+='<g class="ears">'+mir(earFlop)+'</g>';
     s+=`<ellipse cx="50" cy="69" rx="15.500" ry="12.500" fill="${muz}" stroke="${sh(hex6(f),-.5)}" stroke-opacity=".35" stroke-width="1"/>`;
     s+='<g class="eyes">'+mir(`<circle cx="37" cy="50" r="5.200" fill="url(#${id}i)" stroke="#1d1524" stroke-width="1.5"/><circle cx="37" cy="50.200" r="3.300" fill="#0d0a12"/>`);
-    s+=`<g fill="#fff"><circle cx="35.300" cy="48.200" r="1.600"/><circle cx="61.300" cy="48.200" r="1.600"/></g></g>`+happyEyes(37,51.5,5.6);
+    s+=`<g fill="#fff"><circle cx="35.300" cy="48.200" r="1.600"/><circle cx="61.300" cy="48.200" r="1.600"/></g>${lidSVG(L,37,50,5.2,5.2,f)}</g>`+happyEyes(37,51.5,5.6)+browSVG(L,37,41,4.2,f);
     if(L.tongue)s+=`<path d="M45 74.500Q50 77.500 55 74.500Q56 84 50 85.500Q44 84 45 74.500Z" fill="#ee8597" stroke="#a54a5f" stroke-width=".8"/>`;
     s+=`<path d="M43 61.500Q50 57.800 57 61.500Q57.500 66 50 68.300Q42.500 66 43 61.500Z" fill="url(#${id}n)"/><ellipse cx="50" cy="61" rx="3" ry="1" fill="#fff" opacity=".4"/>`;
     s+=`<path d="M50 68.300v3.700M50 72Q45 77.500 39 73.500M50 72Q55 77.500 61 73.500" stroke="#2a1d28" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;

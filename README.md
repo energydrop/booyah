@@ -50,6 +50,15 @@ This round answers a playtest review whose main criticism was that pets were tre
 | Lawn | Rescues you are caring for walk past with a name tag |
 | First minute | A new player meets their first rescue straight away |
 
+### Round 3 (done): faces and the first ten minutes
+
+| Area | What changed |
+|---|---|
+| Pet art | Each of the 16 main breeds has its own expression: brows (perky, soft or grumpy) or half-closed lids for the smug and sleepy ones |
+| Pet art | Soft cheek blush on every pet, and ears that twitch now and then on the pet on screen |
+| Early game | A simulated new player (4 taps a second for 3 minutes, then 1) used to go from 13 seconds to 4.5 minutes without a new upgrade. The first breed upgrades and the first two level upgrades were repriced to fill that gap |
+| Early game | In the same simulation the Corgi now arrives at 7.2 minutes instead of 9.4, with 11 upgrades bought in ten minutes instead of 6 |
+
 ### Still to do
 
 | Brief part | Planned work |
