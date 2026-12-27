@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Fur Fortune</title>
+<meta name="description" content="Rescue cats and dogs, get to know each one, and find them the right family. A free idle game with no download and no account.">
+<meta property="og:title" content="Fur Fortune">
+<meta property="og:description" content="Rescue cats and dogs, get to know each one, and find them the right family. Free, no download, no account.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://energydrop.github.io/booyah/press/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffc23d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="claude:search" content="Fur Fortune is an idle clicker game about cat and dog breeds. Tap the big pet to earn treats, adopt breeds like Tabby, Corgi, Maine Coon and Husky that earn treats every second, buy upgrades, catch golden toys, collect 176 real breeds in an album, prestige for golden paws, level up, open cases of hats, collars, shirts and glasses with rarities, turn duplicates into scraps to make chosen outfits, name pets and make postcards of them, follow a goal bar that says what to do next, open a daily gift, play a 15 second catching game called Treat toss, enjoy rotating weekend events, claim daily, weekly and monthly awards, check a leaderboard, then breed mixed breeds in the nursery. It has a small store with two fixed treat boosts. Bright sticker-style cartoon look with drawn pet faces. Also known as an incremental game, tycoon or tapper.">
 <style>
 /* Baloo 2 and Nunito, SIL Open Font License 1.1, built in so the game needs no connection */
@@ -389,6 +399,8 @@ div.row:active:not(.no){transform:none;box-shadow:3px 3px 0 var(--ink)}
 <script>
 'use strict';
 /* ---------- data ---------- */
+// Where shared links point, and an optional tip link (Ko-fi, Buy Me a Coffee, an itch.io page). Leave the tip link empty to hide it.
+const FUR_HOME_URL='https://energydrop.github.io/booyah/', FUR_SUPPORT_URL='';
 const R=1.16, PACE=.75, MILES=[10,25,50,100,150,200,250,300,350,400,450,500], SAVE_KEY='furfortune.v1';
 const BREEDS=[
  {id:'tabby',name:'Tabby',sp:'cat',cost:15,tps:.2,blurb:'Knocks cups off tables for tips.',look:{fur:'#c98a48',alt:'#5e3a17',pat:'stripes',eye:'#9fb84a'}},
@@ -795,13 +807,13 @@ addEventListener('load',()=>setTimeout(()=>{try{
   function draw(){
     const A=FH(),now=Date.now();let h='';
     if(mode==='cert'&&cert){
-      h=`${certHtml(cert)}<p class="fh-msg">${msg}</p>${cert.res?'<p>A postcard should arrive in about a day.</p>':''}<button type="button" class="fh-btn go" data-act="back">${A.q.length?'Next family':'Lovely'}</button>`;
+      h=`${certHtml(cert)}<p class="fh-msg">${msg}</p>${cert.res?'<p>A postcard should arrive in about a day.</p>':''}<button type="button" class="fh-btn" data-act="share">Share ${cert.p}'s good news</button><button type="button" class="fh-btn go" data-act="back">${A.q.length?'Next family':'Lovely'}</button>`;
     }else if(mode==='card'){
       const m=A.mail.find(x=>x.due<=now),c=m&&A.book.find(x=>x.id===m.c);
       if(!m){mode='pick';return draw()}
       h=`<h2>A postcard arrived</h2>${c?cardHtml(c,cardText(c)):'<p>A thank-you note from a happy family.</p>'}<button type="button" class="fh-btn go" data-act="keep">Put it in the scrapbook</button>`;
     }else if(mode==='entry'&&entry){
-      const c=entry;h=`${certHtml(c)}${(c.cards||[]).map(t=>cardHtml(c,t)).join('')}${c.res&&!(c.cards||[]).length?'<p style="margin-top:8px">No postcard yet. One usually arrives about a day after the adoption.</p>':''}<button type="button" class="fh-btn" data-act="book">Back to the scrapbook</button>`;
+      const c=entry;h=`${certHtml(c)}${(c.cards||[]).map(t=>cardHtml(c,t)).join('')}${c.res&&!(c.cards||[]).length?'<p style="margin-top:8px">No postcard yet. One usually arrives about a day after the adoption.</p>':''}<p class="fh-msg">${msg}</p><button type="button" class="fh-btn" data-act="share">Share ${c.p}'s story</button><button type="button" class="fh-btn" data-act="book">Back to the scrapbook</button>`;
     }else if(mode==='book'){
       const named=A.book.filter(c=>c.res).length;
       h=`<h2>Scrapbook</h2><p><b>${A.tot}</b> forever homes found, ${named} of them rescues you got to know. Tap one to see its certificate and postcards.</p>${A.book.length?`<ul class="fh-book">${A.book.map((c,i)=>{const b=byId(c.b);return `<li><button type="button" data-entry="${i}">${b?petSVG(b,true):''}<span>${c.p} the ${b?b.name:'pet'}${c.x?' <span class="fh-tag match">perfect match</span>':''}${(c.cards||[]).length?' <span class="fh-tag">&#9993; postcard</span>':''}<small>${TR[c.tr]?TR[c.tr][0]:''} · went home with ${c.f} · ${new Date(c.t).toLocaleDateString()}</small></span></button></li>`}).join('')}</ul>`:'<p>No adoptions yet. Your first certificate will appear here.</p>'}<button type="button" class="fh-btn" data-act="back">Back</button>`;
@@ -838,6 +850,16 @@ ${f&&have.length?`<h3 class="fh-h">Or introduce one of your working pack</h3><di
 <p class="fh-msg">${msg}</p><div class="fh-two"><button type="button" class="fh-btn" data-act="book">Scrapbook</button><button type="button" class="fh-btn" data-act="close">Close</button></div>`;
     }
     view.innerHTML=`<div class="fh-card">${h}</div>`;
+  }
+  // Sharing is plain text plus a link to the game. Nothing is sent anywhere unless the player chooses where to share it.
+  const shareUrl=()=>{try{if(/^https:$/.test(location.protocol)&&!/claude|anthropic/.test(location.hostname))return location.origin+location.pathname}catch(e){}return FUR_HOME_URL};
+  function share(){
+    const c=mode==='entry'?entry:cert;if(!c)return;const b=byId(c.b),card=(c.cards||[])[0];
+    const text=card?`A postcard from ${c.f}: "${c.p} ${TR[c.tr]?TR[c.tr][2]:'is doing great'}." I found ${c.p} a home in Fur Fortune.`:`${c.p} the ${TR[c.tr]?TR[c.tr][0].toLowerCase()+' ':''}${b?b.name:'pet'} just found a forever home with ${c.f}${c.x?', a perfect match':''}. I run a pet shelter in Fur Fortune.`,url=shareUrl();
+    const copied=()=>{msg='Copied. Paste it anywhere to share.';draw()},shown=()=>{msg=text+' '+url;draw()};
+    try{if(navigator.share){navigator.share({title:'Fur Fortune',text,url}).catch(()=>{});return}
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text+' '+url).then(copied,shown);return}}catch(e){}
+    shown();
   }
   const fire=k=>{try{document.dispatchEvent(new CustomEvent('furfortune',{detail:k}))}catch(e){}};
   function finish(f,c,v,w,gems,perfect){
@@ -881,7 +903,7 @@ ${f&&have.length?`<h3 class="fh-h">Or introduce one of your working pack</h3><di
     const A=FH(),sk=e.target.closest('[data-skip]'),fm=e.target.closest('[data-f]'),pt=e.target.closest('[data-b]'),rs=e.target.closest('[data-r]'),en=e.target.closest('[data-entry]'),act=e.target.closest('[data-act]');
     if(act){const a=act.dataset.act;
       if(a==='close')return close();if(a==='book'){mode='book';msg='';return draw()}if(a==='back'){mode='pick';msg='';cur=null;return draw()}
-      if(a==='meet'){mode='res';msg='';return draw()}if(a==='card'){mode='card';return draw()}if(a==='keep')return keepCard();if(a==='time')return spend();if(a==='sendres')return sendRes();
+      if(a==='share')return share();if(a==='meet'){mode='res';msg='';return draw()}if(a==='card'){mode='card';return draw()}if(a==='keep')return keepCard();if(a==='time')return spend();if(a==='sendres')return sendRes();
       if(a==='another'&&cur){cur.k++;try{beep(660,.05,'sine',.06)}catch(x){}return draw()}if(a==='send')return send();return}
     if(en){entry=A.book[+en.dataset.entry]||null;mode=entry?'entry':'book';return draw()}
     if(sk){fire('skip');A.q=A.q.filter(x=>x.id!=sk.dataset.skip);msg='They will come back another day.';barSig='';return paint()}
@@ -2491,6 +2513,10 @@ addEventListener('load',()=>setTimeout(()=>{try{
     if(Date.now()-lastTap>45e3&&!pet.classList.contains('purr'))pet.classList.add('doze');
     if(pet.classList.contains('doze')&&!still()&&Date.now()-zzT>2400){zzT=Date.now();const r=pet.getBoundingClientRect();floatText('z',r.left+r.width*.78,r.top+r.height*.28)}
   }catch(e){}},700);
+
+  /* --- support link: shown in the Store tab only when a link has been set --- */
+  const sup=(window.FurBridge&&window.FurBridge.supportUrl)||FUR_SUPPORT_URL;
+  if(/^https:\/\//.test(sup)&&!(window.FurBridge&&window.FurBridge.purchase)){const box=document.createElement('div');box.className='card';box.innerHTML='<h2>Support Fur Fortune</h2><p>The game is free and has no ads here. If you enjoy it, a tip helps keep the shelter open.</p><a class="big" target="_blank" rel="noopener" style="display:inline-block;text-decoration:none">Leave a tip</a>';box.querySelector('a').href=sup;const p=$('p-store');if(p)p.insertBefore(box,p.firstChild)}
 }catch(e){console.error('living',e)}},700));
 /* ---------- dog houses and cat trees ----------
    A breed with HOME_AT or more pets earns a home in the background: a dog house for dogs, a cat tree for cats.

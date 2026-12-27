@@ -72,6 +72,16 @@ No new systems. This round is about what a stranger sees in the first minute.
 | One welcome | The first family now announces itself with a message instead of a second pop-up |
 | Families | A family can ask for a breed you only have as a rescue |
 
+### Round 5 (done): ready to be shared
+
+| Area | What changed |
+|---|---|
+| Sharing | Adoption certificates and scrapbook pages have a Share button: a line of text and the game's link |
+| Link previews | Title, description and a preview image for when the link is posted somewhere |
+| Home screen | A web app manifest and icons, so a phone can add the game to its home screen |
+| Tips | An optional tip link (`FUR_SUPPORT_URL`) that adds a "Support Fur Fortune" card to the Store tab |
+| Launch kit | `LAUNCH.md`, a cover image, six screenshots and `fur-fortune-itch.zip` for an itch.io page |
+
 ### Still to do
 
 | Brief part | Planned work |
@@ -93,3 +103,7 @@ No new systems. This round is about what a stranger sees in the first minute.
 |---|---|
 | `index.html` | The complete game: page, styles, artwork and code |
 | `README.md` | This page |
+| `LAUNCH.md` | A plan for getting players and income, with store page text |
+| `fur-fortune-itch.zip` | The game packaged for upload to itch.io |
+| `press/` | Cover image, link preview image and screenshots |
+| `manifest.webmanifest`, `icon*.png`, `icon.svg` | Lets a phone add the game to its home screen |
